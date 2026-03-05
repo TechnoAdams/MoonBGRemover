@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MoonBgRemover — Remove Backgrounds Instantly</title>
+<meta name="description" content="Remove image backgrounds instantly. Batch processing, multiple formats, privacy first."/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080a10;--surface:#0e1018;--glass:rgba(14,16,24,0.7);
+  --border:rgba(255,255,255,0.06);--border-glow:rgba(56,230,200,0.15);
+  --text:#e8eaf0;--text-dim:#5a5f75;--text-mid:#8a8fa5;
+  --cyan:#38e6c8;--cyan-soft:rgba(56,230,200,0.08);
+  --violet:#9b6dff;--violet-soft:rgba(155,109,255,0.08);
+  --green:#50e898;--red:#ff5f6b;
+  --font-display:'Syne',sans-serif;--font-body:'Space Grotesk',sans-serif;
+  --radius:14px;
+}
+html{height:100%;scroll-behavior:smooth}
+body{min-height:100vh;background:var(--bg);color:var(--text);font-family:var(--font-body);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:3px}
+
+.bg-scene{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.bg-orb{position:absolute;border-radius:50%;filter:blur(120px)}
+.bg-orb-1{width:55vw;height:55vh;top:-18vh;right:-12vw;background:radial-gradient(ellipse,rgba(56,230,200,0.07),transparent 70%)}
+.bg-orb-2{width:45vw;height:50vh;bottom:-12vh;left:-8vw;background:radial-gradient(ellipse,rgba(155,109,255,0.05),transparent 70%)}
+.bg-orb-3{width:28vw;height:28vh;top:45%;left:45%;background:radial-gradient(ellipse,rgba(80,180,255,0.03),transparent 70%);animation:orbFloat 22s ease-in-out infinite}
+@keyframes orbFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(-25px,-18px)}}
+.bg-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse at 50% 40%,black 10%,transparent 65%)}
+
+.page{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:0 20px 80px}
+
+header{width:100%;max-width:880px;padding-top:60px;text-align:center;margin-bottom:48px;animation:riseIn .8s cubic-bezier(.16,1,.3,1) both}
+.logo-row{display:inline-flex;align-items:center;gap:12px;margin-bottom:22px}
+.logo-orb{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#a0f0e0,#38e6c8 45%,#1a8a70 80%,#0a3028);box-shadow:0 0 30px rgba(56,230,200,0.3),0 0 80px rgba(56,230,200,0.08);position:relative;flex-shrink:0}
+.logo-orb::after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 62% 28%,rgba(255,255,255,0.2),transparent 50%)}
+.logo-label{font-family:var(--font-display);font-size:.82rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--text-dim)}
+h1{font-family:var(--font-display);font-size:clamp(2.8rem,7vw,5rem);font-weight:800;line-height:.95;letter-spacing:-.03em;margin-bottom:18px;background:linear-gradient(135deg,#fff 0%,#b0f0e0 35%,#38e6c8 60%,#9b6dff 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.tagline{font-size:1.05rem;color:var(--text-dim);line-height:1.7}
+.tagline strong{color:var(--text-mid);font-weight:500}
+.fmt-row{display:flex;justify-content:center;gap:8px;margin-top:20px;flex-wrap:wrap}
+.fmt-chip{font-size:.6rem;letter-spacing:.12em;padding:4px 12px;border-radius:20px;background:var(--cyan-soft);border:1px solid var(--border-glow);color:var(--cyan)}
+
+.card-wrap{width:100%;max-width:880px;display:flex;flex-direction:column;gap:18px}
+.card{background:var(--glass);border:1px solid var(--border);border-radius:var(--radius);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);overflow:hidden;animation:riseIn .7s .1s cubic-bezier(.16,1,.3,1) both}
+.card-head{display:flex;align-items:center;gap:10px;padding:14px 22px;border-bottom:1px solid rgba(255,255,255,0.04)}
+.dot{width:7px;height:7px;border-radius:50%}
+.dot-cyan{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.dot-green{background:var(--green);box-shadow:0 0 8px var(--green)}
+.dot-violet{background:var(--violet);box-shadow:0 0 8px var(--violet)}
+.card-title{font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--text-mid);font-weight:500}
+.card-count{margin-left:auto;font-size:.64rem;color:var(--text-dim);letter-spacing:.1em}
+.card-body{padding:22px}
+
+.drop-zone{border:2px dashed rgba(56,230,200,0.18);border-radius:16px;padding:56px 24px;text-align:center;cursor:pointer;position:relative;overflow:hidden;transition:all .35s ease;background:radial-gradient(ellipse at 50% 0%,rgba(56,230,200,0.03),transparent 65%)}
+.drop-zone:hover,.drop-zone.over{border-color:var(--cyan);background:rgba(56,230,200,0.03)}
+.dz-icon-wrap{width:64px;height:64px;margin:0 auto 18px;border-radius:16px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;animation:iconFloat 4s ease-in-out infinite;transition:background .3s,border-color .3s}
+.drop-zone:hover .dz-icon-wrap{background:var(--cyan-soft);border-color:var(--border-glow)}
+@keyframes iconFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.dz-icon{font-size:1.6rem;line-height:1}
+.dz-title{font-family:var(--font-display);font-size:1.2rem;font-weight:600;color:var(--text);margin-bottom:6px}
+.dz-sub{font-size:.8rem;color:var(--text-dim);line-height:1.8}
+.dz-sub b{color:var(--cyan);font-weight:500;cursor:pointer}
+#fileInput{display:none}
+
+#imgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.img-card{background:var(--glass);border:1px solid var(--border);border-radius:14px;overflow:hidden;backdrop-filter:blur(12px);transition:border-color .3s,box-shadow .3s;animation:popIn .45s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes popIn{from{opacity:0;transform:scale(.9) translateY(8px)}to{opacity:1;transform:none}}
+.img-card.processing{border-color:rgba(56,230,200,0.3);box-shadow:0 0 24px rgba(56,230,200,0.06)}
+.img-card.done{border-color:rgba(80,232,152,0.25);box-shadow:0 0 20px rgba(80,232,152,0.05)}
+.img-card.error{border-color:rgba(255,95,107,0.25)}
+.img-viewer{position:relative;aspect-ratio:1;overflow:hidden;background:repeating-conic-gradient(#0d0d18 0% 25%,#13132a 0% 50%) 0 0/18px 18px}
+.img-original,.img-result{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.img-result{opacity:0;transition:opacity .5s}
+.img-card.done .img-result{opacity:1}
+.img-card.done .img-original{opacity:0}
+.img-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(8,10,16,0.75);opacity:0;transition:opacity .3s;pointer-events:none}
+.img-card.processing .img-overlay{opacity:1}
+.overlay-spin{width:32px;height:32px;border:3px solid rgba(56,230,200,0.15);border-top-color:var(--cyan);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.overlay-txt{font-size:.7rem;color:var(--text-mid);letter-spacing:.08em}
+.img-prog{height:3px;background:rgba(255,255,255,0.03)}
+.img-prog-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .4s}
+.img-foot{padding:10px 14px;display:flex;align-items:center;gap:8px}
+.img-name{font-size:.7rem;color:var(--text-mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.btn-save{font-size:.62rem;letter-spacing:.08em;padding:4px 10px;border-radius:8px;border:1px solid rgba(80,232,152,0.25);background:rgba(80,232,152,0.05);color:var(--green);cursor:pointer;font-family:var(--font-body);font-weight:500;display:none;transition:all .2s;white-space:nowrap}
+.btn-save:hover{background:rgba(80,232,152,0.12)}
+.img-card.done .btn-save{display:inline-flex}
+.btn-rm{background:none;border:none;cursor:pointer;color:var(--text-dim);font-size:.75rem;padding:2px;transition:color .2s;line-height:1}
+.btn-rm:hover{color:var(--red)}
+.img-badge{position:absolute;top:8px;left:8px;font-size:.55rem;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:20px;backdrop-filter:blur(6px)}
+.badge-done{background:rgba(80,232,152,0.18);color:var(--green);border:1px solid rgba(80,232,152,0.25)}
+.badge-err{background:rgba(255,95,107,0.18);color:var(--red);border:1px solid rgba(255,95,107,0.25)}
+
+.opts-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.opt-lbl{font-size:.68rem;color:var(--text-dim);letter-spacing:.14em;text-transform:uppercase;font-weight:500;white-space:nowrap}
+.fmt-select{flex:1;min-width:180px;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:var(--font-body);font-size:.85rem;padding:11px 40px 11px 16px;border-radius:10px;outline:none;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath fill='%235a5f75' d='M5 6L0 0h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;transition:border-color .2s,box-shadow .2s}
+.fmt-select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(56,230,200,0.1)}
+.fmt-select option{background:var(--surface);color:var(--text)}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.btn-main{flex:1;min-width:160px;padding:14px 26px;border:none;border-radius:12px;font-family:var(--font-body);font-size:.85rem;font-weight:600;letter-spacing:.05em;cursor:pointer;color:#fff;background:linear-gradient(135deg,#1ab09a 0%,#38e6c8 40%,#9b6dff 100%);box-shadow:0 4px 30px rgba(56,230,200,0.25),inset 0 1px 0 rgba(255,255,255,0.12);transition:all .25s;position:relative;overflow:hidden}
+.btn-main:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 40px rgba(56,230,200,0.35)}
+.btn-main:active:not(:disabled){transform:translateY(0)}
+.btn-main:disabled{opacity:.3;cursor:not-allowed}
+.btn-inner{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-dl-all{padding:14px 18px;border:1px solid rgba(80,232,152,0.25);border-radius:12px;font-family:var(--font-body);font-size:.8rem;font-weight:600;letter-spacing:.05em;cursor:pointer;background:rgba(80,232,152,0.04);color:var(--green);transition:all .2s;display:none;white-space:nowrap}
+.btn-dl-all:hover{background:rgba(80,232,152,0.1);transform:translateY(-1px)}
+.btn-dl-all.show{display:inline-flex;align-items:center;gap:6px}
+.spin{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,0.2);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;flex-shrink:0}
+.stats-bar{display:none;gap:8px;flex-wrap:wrap;margin-top:6px}
+.stats-bar.show{display:flex}
+.stat-pill{font-size:.65rem;color:var(--text-dim);letter-spacing:.07em;padding:4px 12px;background:var(--cyan-soft);border:1px solid var(--border-glow);border-radius:20px}
+
+footer{margin-top:50px;text-align:center;font-size:.72rem;color:var(--text-dim);letter-spacing:.06em;line-height:2.2}
+footer strong{color:var(--text-mid)}
+.footer-icon{display:inline-block;vertical-align:middle;margin:0 4px;color:var(--cyan);font-size:.9rem}
+@keyframes riseIn{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){
+  header{padding-top:36px;margin-bottom:28px}
+  .card-body{padding:16px}
+  #imgGrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .drop-zone{padding:38px 16px}
+  .btn-main,.btn-dl-all{padding:12px 14px}
+  h1{line-height:1}
+}
+</style>
+</head>
+<body>
+<div class="bg-scene">
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+  <div class="bg-orb bg-orb-3"></div>
+  <div class="bg-grid"></div>
+</div>
+<div class="page">
+  <header>
+    <div class="logo-row">
+      <div class="logo-orb"></div>
+      <span class="logo-label">MoonBgRemover</span>
+    </div>
+    <h1>Remove Any<br>Background</h1>
+    <p class="tagline">Drop your images. Get clean cutouts.<br><strong>Batch · Fast · Beautiful</strong></p>
+    <div class="fmt-row">
+      <span class="fmt-chip">PNG</span><span class="fmt-chip">JPG</span><span class="fmt-chip">WEBP</span><span class="fmt-chip">TIFF</span><span class="fmt-chip">GIF</span><span class="fmt-chip">ICO</span>
+    </div>
+  </header>
+  <div class="card-wrap">
+    <div class="card" style="animation-delay:.05s">
+      <div class="card-head"><div class="dot dot-cyan"></div><span class="card-title">Upload Images</span></div>
+      <div class="card-body">
+        <div class="drop-zone" id="dropZone">
+          <div class="dz-icon-wrap"><span class="dz-icon">🌙</span></div>
+          <p class="dz-title">Drop images here</p>
+          <p class="dz-sub">or <b onclick="document.getElementById('fileInput').click()">browse files</b> — select multiple at once</p>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" multiple/>
+      </div>
+    </div>
+    <div class="card" id="imagesCard" style="animation-delay:.15s;display:none">
+      <div class="card-head"><div class="dot dot-green"></div><span class="card-title">Images</span><span class="card-count" id="imgCount">0</span></div>
+      <div class="card-body"><div id="imgGrid"></div></div>
+    </div>
+    <div class="card" style="animation-delay:.2s">
+      <div class="card-head"><div class="dot dot-violet"></div><span class="card-title">Settings &amp; Actions</span></div>
+      <div class="card-body">
+        <div class="opts-row">
+          <span class="opt-lbl">Output</span>
+          <select class="fmt-select" id="fmtSelect">
+            <option value="png">PNG — transparent background</option>
+            <option value="jpg">JPG — white background</option>
+            <option value="webp">WEBP — best compression</option>
+            <option value="bmp">BMP</option>
+            <option value="tiff">TIFF — lossless</option>
+            <option value="gif">GIF</option>
+            <option value="ico">ICO — icon</option>
+          </select>
+        </div>
+        <div class="stats-bar" id="statsBar">
+          <span class="stat-pill" id="statTotal"></span>
+          <span class="stat-pill" id="statDone" style="display:none"></span>
+        </div>
+        <div class="btn-row">
+          <button class="btn-main" id="btnProcess" disabled>
+            <span class="btn-inner">
+              <span class="spin" id="spinner"></span>
+              <span id="btnLabel">⚡ Remove Backgrounds</span>
+            </span>
+          </button>
+          <button class="btn-dl-all" id="btnDlAll">↓ Download All</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer>
+    <div>Made with <span class="footer-icon">🌙</span> by <strong>TechnoAdams</strong> — MoonBgRemover</div>
+    <div>Your images never leave your session · Privacy first</div>
+  </footer>
+</div>
+<script>
+(function(){
+  const dropZone=document.getElementById('dropZone'),fileInput=document.getElementById('fileInput'),imgGrid=document.getElementById('imgGrid'),imgCount=document.getElementById('imgCount'),imagesCard=document.getElementById('imagesCard'),btnProcess=document.getElementById('btnProcess'),btnDlAll=document.getElementById('btnDlAll'),spinner=document.getElementById('spinner'),btnLabel=document.getElementById('btnLabel'),statsBar=document.getElementById('statsBar'),statTotal=document.getElementById('statTotal'),statDone=document.getElementById('statDone');
+  let images=[],idC=0;
+  dropZone.addEventListener('click',()=>fileInput.click());
+  dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('over')});
+  dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('over'));
+  dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('over');addFiles(Array.from(e.dataTransfer.files).filter(f=>f.type.startsWith('image/')))});
+  fileInput.addEventListener('change',()=>{addFiles(Array.from(fileInput.files));fileInput.value=''});
+  function addFiles(files){files.forEach(f=>{images.push({id:++idC,file:f,preview:URL.createObjectURL(f),status:'queued',result:null,blob:null})});render();updateUI()}
+  function removeImage(id){images=images.filter(i=>i.id!==id);render();updateUI()}
+  function render(){
+    imagesCard.style.display=images.length?'':'none';imgCount.textContent=images.length;imgGrid.innerHTML='';
+    images.forEach(img=>{
+      const c=document.createElement('div');c.className='img-card '+img.status;
+      let badge='';if(img.status==='done')badge='<span class="img-badge badge-done">✓ Done</span>';else if(img.status==='error')badge='<span class="img-badge badge-err">✕ Error</span>';
+      c.innerHTML=`<div class="img-viewer"><img class="img-original" src="${img.preview}" alt="${img.file.name}"/>${img.result?`<img class="img-result" src="${img.result}" alt="result"/>`:''} ${badge}<div class="img-overlay"><div class="overlay-spin"></div><span class="overlay-txt">Processing…</span></div></div><div class="img-prog"><div class="img-prog-fill" style="width:${img.status==='processing'?'60':img.status==='done'?'100':'0'}%"></div></div><div class="img-foot"><span class="img-name">${img.file.name}</span><button class="btn-save" data-id="${img.id}">↓ Save</button><button class="btn-rm" data-id="${img.id}">✕</button></div>`;
+      imgGrid.appendChild(c)
+    });
+    imgGrid.querySelectorAll('.btn-rm').forEach(b=>b.addEventListener('click',()=>removeImage(+b.dataset.id)));
+    imgGrid.querySelectorAll('.btn-save').forEach(b=>b.addEventListener('click',()=>{const i=images.find(x=>x.id===+b.dataset.id);if(i&&i.blob)dlBlob(i)}))
+  }
+  function updateUI(){
+    const q=images.filter(i=>i.status==='queued'||i.status==='error').length,d=images.filter(i=>i.status==='done').length;
+    btnProcess.disabled=q===0;
+    if(images.length){statsBar.classList.add('show');statTotal.textContent=images.length+' image'+(images.length>1?'s':'');if(d){statDone.style.display='';statDone.textContent=d+' completed';statDone.style.color='var(--green)';statDone.style.borderColor='rgba(80,232,152,0.2)';statDone.style.background='rgba(80,232,152,0.06)'}else statDone.style.display='none'}else statsBar.classList.remove('show');
+    btnDlAll.classList.toggle('show',d>0)
+  }
+  function dlBlob(img){
+    const fmt=document.getElementById('fmtSelect').value;
+    const url=URL.createObjectURL(img.blob);
+    const a=document.createElement('a');a.href=url;a.download=img.file.name.replace(/\.[^.]+$/,'')+'_nobg.'+fmt;a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),4000)
+  }
+  btnProcess.addEventListener('click',async()=>{
+    const queue=images.filter(i=>i.status==='queued'||i.status==='error');
+    if(!queue.length)return;
+    btnProcess.disabled=true;spinner.style.display='inline-block';btnLabel.textContent='Processing…';
+    const fmt=document.getElementById('fmtSelect').value;
+    const t0=performance.now();
+    let ok=0;
+    for(const img of queue){
+      img.status='processing';render();updateUI();
+      // Fake progress animation while waiting for server
+      let prog=10;
+      const iv=setInterval(()=>{prog=Math.min(85,prog+3);const el=imgGrid.querySelector(`[data-id="${img.id}"]`);if(el){const fill=el.closest('.img-card').querySelector('.img-prog-fill');if(fill)fill.style.width=prog+'%'}},120);
+      const fd=new FormData();
+      fd.append('image',img.file);
+      fd.append('format',fmt);
+      try{
+        const res=await fetch('/remove',{method:'POST',body:fd});
+        clearInterval(iv);
+        if(!res.ok){const e=await res.json().catch(()=>({error:'Server error'}));throw new Error(e.error||'HTTP '+res.status)}
+        img.blob=await res.blob();
+        img.result=URL.createObjectURL(img.blob);
+        img.status='done';ok++;
+      }catch(err){
+        clearInterval(iv);
+        img.status='error';
+      }
+      render();updateUI();
+    }
+    const elapsed=((performance.now()-t0)/1000).toFixed(2);
+    spinner.style.display='none';
+    btnLabel.textContent='⚡ Remove Backgrounds';
+    // update stats with timing
+    statTotal.textContent=images.length+' image'+(images.length>1?'s':'')+' · '+elapsed+'s';
+    updateUI();
+  });
+  btnDlAll.addEventListener('click',async()=>{
+    const done=images.filter(i=>i.status==='done'&&i.blob);
+    for(const img of done){dlBlob(img);await new Promise(r=>setTimeout(r,90))}
+  });
+})();
+</script>
+</body>
+</html>
